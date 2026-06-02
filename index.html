@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="UTF-8">
-<title>HSE Document AI V4 PRO FIXED</title>
+<title>HSE Document AI V5 CLEAN</title>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
@@ -11,118 +11,114 @@
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
 <style>
-body {
-    margin: 0;
-    font-family: Arial;
-    background: #0a0f1c;
-    color: white;
+html,body{
+margin:0;
+height:100%;
+font-family:Arial;
+background:#0b1220;
+color:white;
 }
 
-.header {
-    padding: 12px;
-    background: #111827;
-    text-align: center;
-    font-size: 18px;
-    font-weight: bold;
+/* HEADER */
+.header{
+padding:12px;
+background:#111827;
+text-align:center;
+font-weight:bold;
 }
 
-.container {
-    display: flex;
-    height: 90vh;
+/* MAIN LAYOUT */
+.wrapper{
+display:flex;
+height:calc(100% - 50px);
 }
 
 /* LEFT PANEL */
-.left {
-    width: 35%;
-    border-right: 1px solid #334155;
-    padding: 10px;
-    overflow-y: auto;
+.left{
+width:30%;
+border-right:1px solid #334155;
+padding:10px;
+overflow:auto;
 }
 
-.dropzone {
-    border: 2px dashed #38bdf8;
-    padding: 15px;
-    text-align: center;
-    cursor: pointer;
-    margin-bottom: 10px;
+.drop{
+border:2px dashed #38bdf8;
+padding:15px;
+text-align:center;
+cursor:pointer;
+margin-bottom:10px;
 }
 
-.file {
-    background: #1e293b;
-    margin: 6px 0;
-    padding: 6px;
-    border-radius: 6px;
-    font-size: 12px;
+button{
+width:100%;
+padding:10px;
+margin:5px 0;
+cursor:pointer;
 }
 
-/* RIGHT CHAT */
-.right {
-    width: 65%;
-    display: flex;
-    flex-direction: column;
+/* FILE LIST */
+.file{
+background:#1e293b;
+padding:8px;
+margin:5px 0;
+border-radius:6px;
+font-size:12px;
 }
 
-.chat {
-    flex: 1;
-    padding: 10px;
-    overflow-y: auto;
+/* RIGHT PANEL */
+.right{
+width:70%;
+display:flex;
+flex-direction:column;
 }
 
-.msg {
-    margin: 8px;
-    padding: 8px;
-    border-radius: 6px;
-    font-size: 13px;
+/* CHAT */
+.chat{
+flex:1;
+padding:10px;
+overflow:auto;
 }
 
-.user {
-    background: #2563eb;
-    text-align: right;
+.msg{
+margin:8px;
+padding:8px;
+border-radius:6px;
+font-size:13px;
 }
 
-.ai {
-    background: #334155;
+.user{background:#2563eb;text-align:right;}
+.ai{background:#334155;}
+
+/* INPUT */
+.inputBox{
+display:flex;
+border-top:1px solid #334155;
+padding:8px;
 }
 
-.inputBox {
-    display: flex;
-    padding: 10px;
-    border-top: 1px solid #334155;
+input{
+flex:1;
+padding:10px;
 }
 
-input {
-    flex: 1;
-    padding: 10px;
-}
-
-button {
-    padding: 10px;
-    margin-left: 5px;
-    cursor: pointer;
-}
 </style>
 </head>
 
 <body>
 
-<div class="header">🏗️ HSE Document AI V4 PRO (FIXED VERSION)</div>
+<div class="header">🏗️ HSE Document AI V5 CLEAN (Stable Version)</div>
 
-<div class="container">
+<div class="wrapper">
 
 <!-- LEFT -->
 <div class="left">
 
-<div class="dropzone" onclick="uploadFiles()">
+<div class="drop" onclick="uploadFiles()">
 📁 Upload Files
 </div>
 
-<button onclick="processBatch()" style="width:100%; padding:10px; margin-bottom:10px;">
-⚡ Process Files
-</button>
-
-<button onclick="sendCmd()" style="width:100%; padding:10px; margin-bottom:10px;">
-🤖 Run Chat Command
-</button>
+<button onclick="processFiles()">⚡ Process Files</button>
+<button onclick="downloadZip()">⬇ Download ZIP</button>
 
 <div id="fileList"></div>
 
@@ -144,114 +140,105 @@ button {
 
 <script>
 
-let filesData = [];
-let renamed = [];
+let files = [];
 
 /* ---------------- CHAT ---------------- */
-
-function logUser(t){
+function addUser(t){
 document.getElementById("chat").innerHTML += `<div class="msg user">👤 ${t}</div>`;
 }
 
-function logAI(t){
+function addAI(t){
 document.getElementById("chat").innerHTML += `<div class="msg ai">🤖 ${t}</div>`;
 }
 
 /* ---------------- UPLOAD ---------------- */
-
 function uploadFiles(){
-    let input = document.createElement("input");
-    input.type = "file";
-    input.multiple = true;
+let input=document.createElement("input");
+input.type="file";
+input.multiple=true;
 
-    input.onchange = e => {
-        for (let f of e.target.files) {
-            filesData.push({file:f});
-        }
-        renderFiles();
-        logAI("Files uploaded: " + filesData.length);
-    };
+input.onchange=e=>{
+for(let f of e.target.files){
+files.push({file:f});
+}
+renderFiles();
+addAI("Files uploaded: "+files.length);
+};
 
-    input.click();
+input.click();
 }
 
-/* ---------------- FILE LIST ---------------- */
-
+/* ---------------- FILE UI ---------------- */
 function renderFiles(){
-    document.getElementById("fileList").innerHTML =
-    filesData.map(f => `
-        <div class="file">
-        📄 ${f.file.name}<br>
-        ${f.newName ? "✅ " + f.newName : ""}
-        </div>
-    `).join("");
+document.getElementById("fileList").innerHTML =
+files.map(f=>
+`<div class="file">
+📄 ${f.file.name}<br>
+${f.newName ? "✅ "+f.newName : ""}
+</div>`
+).join("");
 }
 
 /* ---------------- OCR ---------------- */
-
 async function ocr(file){
-    return await Tesseract.recognize(file,'eng')
-    .then(r => r.data.text.toLowerCase());
+return await Tesseract.recognize(file,'eng')
+.then(r=>r.data.text.toLowerCase());
 }
 
-/* ---------------- TEXT EXTRACTION ---------------- */
-
+/* ---------------- TEXT ---------------- */
 async function getText(file){
 
-    let ext = file.name.split('.').pop().toLowerCase();
+let ext=file.name.split('.').pop().toLowerCase();
 
-    if(ext === "pdf"){
-        let buf = await file.arrayBuffer();
-        let pdf = await pdfjsLib.getDocument(buf).promise;
-        let text="";
+if(ext==="pdf"){
+let buf=await file.arrayBuffer();
+let pdf=await pdfjsLib.getDocument(buf).promise;
+let txt="";
 
-        for(let i=1;i<=pdf.numPages;i++){
-            let page = await pdf.getPage(i);
-            let c = await page.getTextContent();
-            text += c.items.map(s=>s.str).join(" ");
-        }
-
-        text = text.toLowerCase();
-
-        if(text.length < 30){
-            text = await ocr(file);
-        }
-
-        return text;
-    }
-
-    if(ext === "docx"){
-        let buf = await file.arrayBuffer();
-        let res = await mammoth.extractRawText({arrayBuffer:buf});
-        return res.value.toLowerCase();
-    }
-
-    if(ext === "xlsx"){
-        let buf = await file.arrayBuffer();
-        let wb = XLSX.read(buf,{type:"array"});
-        let txt="";
-        wb.SheetNames.forEach(n=>{
-            txt += XLSX.utils.sheet_to_csv(wb.Sheets[n]);
-        });
-        return txt.toLowerCase();
-    }
-
-    return await ocr(file);
+for(let i=1;i<=pdf.numPages;i++){
+let p=await pdf.getPage(i);
+let c=await p.getTextContent();
+txt+=c.items.map(s=>s.str).join(" ");
 }
 
-/* ---------------- HSE ENGINE ---------------- */
+txt=txt.toLowerCase();
 
+if(txt.length<30) txt=await ocr(file);
+
+return txt;
+}
+
+if(ext==="docx"){
+let buf=await file.arrayBuffer();
+let res=await mammoth.extractRawText({arrayBuffer:buf});
+return res.value.toLowerCase();
+}
+
+if(ext==="xlsx"){
+let buf=await file.arrayBuffer();
+let wb=XLSX.read(buf,{type:"array"});
+let txt="";
+wb.SheetNames.forEach(n=>{
+txt+=XLSX.utils.sheet_to_csv(wb.Sheets[n]);
+});
+return txt.toLowerCase();
+}
+
+return await ocr(file);
+}
+
+/* ---------------- AI ENGINE ---------------- */
 function analyze(text,i){
 
-let activity="General";
+let act="General";
 let type="DOC";
 
-if(/scaffold|height|fall|ladder/.test(text)) activity="WAH";
-if(/excavat|trench/.test(text)) activity="EXC";
-if(/lifting|crane/.test(text)) activity="LFT";
-if(/electrical|loto/.test(text)) activity="ELEC";
-if(/confined|gas/.test(text)) activity="CS";
-if(/hot work|welding/.test(text)) activity="HOT";
+if(/scaffold|height|fall|ladder/.test(text)) act="WAH";
+if(/excavat|trench/.test(text)) act="EXC";
+if(/lifting|crane/.test(text)) act="LFT";
+if(/electrical|loto/.test(text)) act="ELEC";
+if(/confined|gas/.test(text)) act="CS";
+if(/hot work|welding/.test(text)) act="HOT";
 
 if(text.includes("risk assessment")) type="RA";
 if(text.includes("method statement")) type="MS";
@@ -263,61 +250,61 @@ let year=new Date().getFullYear();
 let code=String(i+1).padStart(4,"0");
 
 return {
-name:`HSE-${type}-${activity}-${code}-${year}.pdf`
+name:`HSE-${type}-${act}-${code}-${year}.pdf`
 };
 }
 
-/* ---------------- BATCH PROCESS ---------------- */
+/* ---------------- PROCESS ---------------- */
+async function processFiles(){
 
-async function processBatch(){
+addAI("Processing started...");
 
-logAI("Processing started...");
+for(let i=0;i<files.length;i++){
 
-for(let i=0;i<filesData.length;i++){
+let text=await getText(files[i].file);
 
-let text=await getText(filesData[i].file);
+let r=analyze(text,i);
 
-let result=analyze(text,i);
-
-filesData[i].newName=result.name;
+files[i].newName=r.name;
 
 renderFiles();
 }
 
-logAI("All files processed ✅");
+addAI("Processing completed ✅");
 }
 
-/* ---------------- CHAT COMMANDS ---------------- */
+/* ---------------- ZIP ---------------- */
+function downloadZip(){
 
+let zip=new JSZip();
+
+files.forEach(f=>{
+zip.file(f.newName||f.file.name,f.file);
+});
+
+zip.generateAsync({type:"blob"}).then(c=>{
+let a=document.createElement("a");
+a.href=URL.createObjectURL(c);
+a.download="HSE_FILES.zip";
+a.click();
+});
+}
+
+/* ---------------- CHAT ---------------- */
 function sendCmd(){
 
 let cmd=document.getElementById("cmd").value;
 document.getElementById("cmd").value="";
 
-logUser(cmd);
+addUser(cmd);
 
 cmd=cmd.toLowerCase();
 
-if(cmd.includes("rename")){
-processBatch();
-logAI("Renaming started...");
-}
-
-else if(cmd.includes("group")){
-logAI("Grouped: WAH, EXC, LFT, ELEC, CS, HOT");
-}
-
-else if(cmd.includes("format")){
-logAI("Format: HSE-TYPE-ACTIVITY-0001-YEAR");
-}
-
-else if(cmd.includes("optimize")){
-logAI("Batch optimization enabled (safe mode)");
-}
-
-else{
-logAI("Commands: rename, group, format, optimize");
-}
+if(cmd.includes("rename")) processFiles();
+else if(cmd.includes("group")) addAI("Grouped by HSE categories");
+else if(cmd.includes("format")) addAI("HSE-XXX-ACTIVITY-0001-YEAR");
+else if(cmd.includes("optimize")) addAI("Batch optimization enabled");
+else addAI("Commands: rename, group, format, optimize");
 }
 
 </script>
