@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>HSE File Renamer</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+<style>
+body {
+    font-family: Arial;
+    background: #0f172a;
+    color: white;
+    text-align: center;
+    padding: 20px;
+}
+
+.dropzone {
+    border: 2px dashed #38bdf8;
+    padding: 40px;
+    margin: 20px;
+    cursor: pointer;
+}
+
+.file-box {
+    background: #1e293b;
+    margin: 10px;
+    padding: 10px;
+    border-radius: 8px;
+    text-align: left;
+}
+button {
+    padding: 10px;
+    margin: 10px;
+    cursor: pointer;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🏗️ HSE Document AI Renamer</h1>
+
+<div class="dropzone" id="dropzone">
+Drop Files Here or Click to Upload
+</div>
+
+<button onclick="processFiles()">Analyze Files</button>
+<button onclick="downloadAll()">Download Results</button>
+
+<div id="output"></div>
+
+<script>
+
+let filesData = [];
+
+document.getElementById("dropzone").addEventListener("click", () => {
+    let input = document.createElement("input");
+    input.type = "file";
+    input.multiple = true;
+    input.onchange = e => handleFiles(e.target.files);
+    input.click();
+});
+
+document.getElementById("dropzone").addEventListener("dragover", e => {
+    e.preventDefault();
+});
+
+document.getElementById("dropzone").addEventListener("drop", e => {
+    e.preventDefault();
+    handleFiles(e.dataTransfer.files);
+});
+
+function handleFiles(files) {
+    filesData = [];
+    document.getElementById("output").innerHTML = "";
+
+    for (let file of files) {
+        filesData.push({
+            file: file,
+            name: file.name,
+            text: ""
+        });
+
+        let div = document.createElement("div");
+        div.className = "file-box";
+        div.innerHTML = "📄 " + file.name + " - loaded";
+        document.getElementById("output").appendChild(div);
+    }
+}
+
+async function extractText(file) {
+    let ext = file.name.split('.').pop().toLowerCase();
+
+    return new Promise((resolve) => {
+
+        if (ext === "pdf") {
+            let reader = new FileReader();
+            reader.onload = async function () {
+                let typedarray = new Uint8Array(this.result);
+                let pdf = await pdfjsLib.getDocument(typedarray).promise;
+                let text = "";
+
+                for (let i = 1; i <= pdf.numPages; i++) {
+                    let page = await pdf.getPage(i);
+                    let content = await page.getTextContent();
+                    text += content.items.map(s => s.str).join(" ");
+                }
+                resolve(text);
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        else if (ext === "docx") {
+            let reader = new FileReader();
+            reader.onload = function (event) {
+                mammoth.extractRawText({arrayBuffer: event.target.result})
+                .then(result => resolve(result.value));
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        else if (ext === "xlsx") {
+            let reader = new FileReader();
+            reader.onload = function (e) {
+                let data = new Uint8Array(e.target.result);
+                let workbook = XLSX.read(data, {type: "array"});
+                let text = "";
+                workbook.SheetNames.forEach(name => {
+                    let sheet = workbook.Sheets[name];
+                    text += XLSX.utils.sheet_to_csv(sheet);
+                });
+                resolve(text);
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        else {
+            let reader = new FileReader();
+            reader.onload = e => resolve(e.target.result);
+            reader.readAsText(file);
+        }
+    });
+}
+
+function generateName(text, originalName) {
+
+    text = text.toLowerCase();
+
+    let type = "Document";
+
+    if (text.includes("risk assessment")) type = "Risk Assessment";
+    else if (text.includes("method statement")) type = "Method Statement";
+    else if (text.includes("permit")) type = "Permit";
+    else if (text.includes("inspection")) type = "Inspection Checklist";
+    else if (text.includes("training")) type = "Training";
+    else if (text.includes("audit")) type = "Audit Report";
+    else if (text.includes("incident")) type = "Incident Report";
+    else if (text.includes("procedure")) type = "Procedure";
+    else if (text.includes("register")) type = "Register";
+
+    let activity = "General";
+
+    if (text.includes("work at height")) activity = "Work at Height";
+    else if (text.includes("excavation")) activity = "Excavation";
+    else if (text.includes("scaffold")) activity = "Scaffolding";
+    else if (text.includes("lifting")) activity = "Lifting Operation";
+    else if (text.includes("electrical")) activity = "Electrical";
+    else if (text.includes("confined space")) activity = "Confined Space";
+    else if (text.includes("heat stress")) activity = "Heat Stress";
+    else if (text.includes("fire")) activity = "Fire Safety";
+
+    let ext = originalName.split('.').pop();
+
+    return `${activity} ${type}.${ext}`;
+}
+
+async function processFiles() {
+
+    document.getElementById("output").innerHTML = "";
+
+    for (let item of filesData) {
+
+        let text = await extractText(item.file);
+        item.text = text;
+
+        let newName = generateName(text, item.name);
+
+        item.newName = newName;
+
+        let div = document.createElement("div");
+        div.className = "file-box";
+        div.innerHTML = `
+            📄 Old: ${item.name} <br>
+            ✅ New: <b>${newName}</b>
+        `;
+
+        document.getElementById("output").appendChild(div);
+    }
+}
+
+function downloadAll() {
+    let zip = new JSZip();
+
+    filesData.forEach(f => {
+        zip.file(f.newName || f.name, f.file);
+    });
+
+    zip.generateAsync({type:"blob"}).then(function(content) {
+        let a = document.createElement("a");
+        a.href = URL.createObjectURL(content);
+        a.download = "renamed_files.zip";
+        a.click();
+    });
+}
+
+</script>
+
+</body>
+</html>
